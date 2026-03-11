@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Copilot Bridge</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2333;
+    --border: #30363d;
+    --accent: #2f81f7;
+    --accent-dim: #1f4f8f;
+    --error: #f85149;
+    --warn: #d29922;
+    --net: #bc8cff;
+    --info: #58a6ff;
+    --success: #3fb950;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    width: 420px;
+    min-height: 500px;
+    max-height: 650px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 12px 16px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), #a371f7);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; flex-shrink: 0;
+  }
+  .title { font-weight: 600; font-size: 14px; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 12px;
+    gap: 2px;
+  }
+  .tab {
+    padding: 8px 12px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    transition: all .15s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .badge {
+    font-size: 10px; font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 10px;
+    background: var(--surface2);
+  }
+  .badge.red { background: #3d1a1a; color: var(--error); }
+  .badge.yellow { background: #2d2012; color: var(--warn); }
+  .badge.purple { background: #22183d; color: var(--net); }
+
+  /* ── Log list ── */
+  .panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; }
+
+  .log-list {
+    flex: 1; overflow-y: auto;
+    padding: 8px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .log-list::-webkit-scrollbar { width: 4px; }
+  .log-list::-webkit-scrollbar-track { background: transparent; }
+  .log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color .15s;
+    position: relative;
+  }
+  .log-item:hover { border-color: var(--accent-dim); }
+  .log-item.selected { border-color: var(--accent); background: #1c2a3a; }
+
+  .log-item.type-error { border-left: 3px solid var(--error); }
+  .log-item.type-warn { border-left: 3px solid var(--warn); }
+  .log-item.type-net { border-left: 3px solid var(--net); }
+  .log-item.type-info { border-left: 3px solid var(--info); }
+
+  .log-header { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .log-type-tag {
+    font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .tag-error { background: #3d1a1a; color: var(--error); }
+  .tag-warn { background: #2d2012; color: var(--warn); }
+  .tag-net { background: #22183d; color: var(--net); }
+  .tag-info { background: #0d1f36; color: var(--info); }
+
+  .log-time { font-size: 10px; color: var(--muted); margin-left: auto; }
+  .log-msg {
+    font-family: var(--mono); font-size: 11px; color: var(--text);
+    line-height: 1.5;
+    white-space: pre-wrap; word-break: break-all;
+    max-height: 60px; overflow: hidden;
+  }
+  .log-item.expanded .log-msg { max-height: none; }
+
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: var(--muted); gap: 8px; padding: 24px;
+  }
+  .empty-state .icon { font-size: 32px; }
+  .empty-state p { text-align: center; font-size: 12px; line-height: 1.6; }
+
+  /* ── Selection bar ── */
+  .selection-bar {
+    padding: 6px 10px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--muted);
+  }
+  .sel-count { font-weight: 600; color: var(--accent); }
+
+  /* ── Prompt area ── */
+  .prompt-area {
+    padding: 10px 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .prompt-label {
+    font-size: 11px; color: var(--muted); margin-bottom: 6px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    padding: 8px 10px;
+    resize: none;
+    height: 60px;
+    outline: none;
+    transition: border-color .15s;
+    line-height: 1.5;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* ── Action buttons ── */
+  .actions {
+    padding: 8px 12px 12px;
+    background: var(--surface);
+    display: flex; gap: 8px;
+  }
+  .btn {
+    flex: 1; padding: 8px 12px;
+    border: none; border-radius: 6px;
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #4a90f7; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent-dim); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    flex: 0;
+    padding: 8px;
+  }
+  .btn-ghost:hover { color: var(--text); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--success); color: #fff;
+    padding: 8px 16px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+    transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── Status indicator ── */
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--border); flex-shrink: 0;
+  }
+  .status-dot.connected { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .status-dot.error { background: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🛸</div>
+  <div>
+    <div class="title">Copilot Bridge</div>
+    <div class="subtitle" id="pageTitle">Loading…</div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot" title="VS Code bridge status"></div>
+    <button class="btn btn-ghost" id="refreshBtn" title="Refresh data">↻</button>
+    <button class="btn btn-ghost" id="clearBtn" title="Clear all">🗑</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="errors">
+    🔴 Errors <span class="badge red" id="errBadge">0</span>
+  </button>
+  <button class="tab" data-tab="warnings">
+    ⚠️ Warnings <span class="badge yellow" id="warnBadge">0</span>
+  </button>
+  <button class="tab" data-tab="network">
+    🌐 Network <span class="badge purple" id="netBadge">0</span>
+  </button>
+</div>
+
+<!-- ERRORS panel -->
+<div class="panel active" id="panel-errors">
+  <div class="log-list" id="list-errors"></div>
+</div>
+
+<!-- WARNINGS panel -->
+<div class="panel" id="panel-warnings">
+  <div class="log-list" id="list-warnings"></div>
+</div>
+
+<!-- NETWORK panel -->
+<div class="panel" id="panel-network">
+  <div class="log-list" id="list-network"></div>
+</div>
+
+<div class="selection-bar" id="selBar" style="display:none">
+  <span class="sel-count" id="selCount">0</span> items selected &nbsp;·&nbsp;
+  <span>click items to toggle selection</span>
+</div>
+
+<div class="prompt-area">
+  <div class="prompt-label">💬 Add context for Copilot</div>
+  <textarea id="userPrompt" placeholder="Describe what you were doing when this happened… e.g. 'Clicked Place Order after logging in'"></textarea>
+</div>
+
+<div class="actions">
+  <button class="btn btn-secondary" id="copyBtn">📋 Copy</button>
+  <button class="btn btn-primary" id="sendBtn" disabled>🚀 Send to Copilot</button>
+</div>
+
+<div class="toast" id="toast">Copied to clipboard!</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
